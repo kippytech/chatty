@@ -2,6 +2,7 @@ import type React from "react";
 import { useConversationsContext, type Conversation } from "../../contexts/ConversationsContext";
 import { useAuthStore } from "../../stores/authStore";
 import { useConversationStore } from "../../stores/conversationStore";
+import { CircleUserRound } from "lucide-react";
 
 const ConversationItem: React.FC<Conversation> = ({
     conversationId, friend, unreadCounts, lastMessage
@@ -63,11 +64,14 @@ const ConversationItem: React.FC<Conversation> = ({
         }}
     >
         <div className="relative">
-            <img 
+            <div className="flex size-10 items-center justify-center rounded-full bg-gray-200">
+                <CircleUserRound className="size-8 text-gray-500" />
+            </div>
+            {/* <img 
                 src="https://avatar.iran.liara.run/public"
                 alt="User"
                 className="size-10 rounded-full object-cover"
-            />
+            /> */}
             <div
              className={`
                 absolute bottom-0 right-0 size-3 rounded-full border-2 border-white

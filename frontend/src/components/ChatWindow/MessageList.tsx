@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useMessages } from "../../hooks/useMessages";
 import { useConversationStore } from "../../stores/conversationStore";
 import MessageItem from "./MessageItem";
@@ -30,6 +30,61 @@ const MessageList: React.FC = () => {
     const previousConversationIdRef = useRef<string | null>(null);
 
     const allMessages = data?.pages.slice().reverse().flatMap((page) => page.messages) ?? [];
+
+    const isNearBottomRef = useRef(true);
+
+    useEffect(() => {
+        const container = containerRef.current;
+        if (!container) return;
+
+        const handleScroll = () => {
+            isNearBottomRef.current =
+                container.scrollTop + container.clientHeight >=
+                container.scrollHeight - 10;
+        };
+
+        container.addEventListener("scroll", handleScroll);
+
+        // Initialize the value
+        handleScroll();
+
+        return () => {
+            container.removeEventListener("scroll", handleScroll);
+        };
+    }, []);
+
+    useLayoutEffect(() => {
+        const container = containerRef.current;
+        if (!container) return;
+
+        const lastMessage =
+            data?.pages[0]?.messages[data.pages[0].messages.length - 1];
+
+        if (!lastMessage) return;
+
+        const isMine = lastMessage.sender._id === user?.id;
+
+        if (isMine || isNearBottomRef.current) {
+            container.scrollTo({
+                top: container.scrollHeight,
+                behavior: "smooth",
+            });
+        }
+    }, [
+        data?.pages[0]?.messages[data.pages[0].messages.length - 1]?._id,
+        user?.id,
+    ]);
+
+    // useLayoutEffect(() => {
+    //     if (!containerRef.current || !data) return;
+
+    //     containerRef.current.scrollTo({
+    //         top: containerRef.current.scrollHeight,
+    //         behavior: "smooth",
+    //     });
+    // }, [
+    //     data?.pages[0]?.messages[data.pages[0].messages.length - 1]?._id,
+    // ]);
 
     useEffect(() => {
         if (!selectedConversation?.conversationId) return;

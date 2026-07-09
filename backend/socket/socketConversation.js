@@ -393,7 +393,7 @@ export const conversationMarkAsRead = async (io, socket, data) => {
 
         // atomic updates, 1 db operation instead of 2 (find + save), no Mongoose document hydration, less network traffic
 
-        await Conversation.findByIdAndUpdate(
+        const conversation = await Conversation.findByIdAndUpdate(
             conversationId,
             {
                 $set: {
@@ -417,7 +417,7 @@ export const conversationMarkAsRead = async (io, socket, data) => {
     }
 }
 
-export const conversationSendMessage = async (io, socket, data) => {
+export const conversationSendMessage = async (io, socket, data, callback) => {
     try {
         const { conversationId, friendId, content } = data;
         const userId = socket.userId;
@@ -446,16 +446,16 @@ export const conversationSendMessage = async (io, socket, data) => {
             console.warn("No conversation found", { conversationId });
             //socket.emit("conversation:send-message:error", {error: "No conversation found"})
             return;
-        }  
+        }
+        
+        let message;
 
-        const message = new Message({
-            conversation: conversation.id,
-            sender: userId,
-            content,
-        })
+        // const message = new Message({
+        //     conversation: conversation.id,
+        //     sender: userId,
+        //     content,
+        // })
 
-        console.log(message.isNew);
-        console.log(message._id);
         // await message.save();
 
         // //atomic updates (e.g. $inc) instead of manually reading and writing counters.
@@ -469,19 +469,21 @@ export const conversationSendMessage = async (io, socket, data) => {
 
         try {
             await session.withTransaction(async () => {
-                // const [message] = await Message.create(
-                //     [{
-                //         conversation: conversation.id,
-                //         sender: userId,
-                //         content,
-                //     }],
-                //     { session }
-                // );
-                console.time("message.save");                
+                [message] = await Message.create(
+                    [{
+                        conversation: conversation.id,
+                        sender: userId,
+                        content,
+                    }],
+                    { session }
+                );
+                console.time("message.save");  
+                console.log("1");              
                 await message.save({ session });
                 console.timeEnd("message.save");
 
                 console.time("conversation.update");
+                console.log("2");
                 await Conversation.updateOne(
                     { _id: conversation.id },
                     {
@@ -498,7 +500,10 @@ export const conversationSendMessage = async (io, socket, data) => {
                     },
                     { session }
                 );
+                console.log("3");
                 console.timeEnd("conversation.update");
+
+                //throw new Error("Testing optimistic failure");
 
                 // message[0] is the created document (without [message] usage)
                 //return {message}
@@ -527,6 +532,11 @@ export const conversationSendMessage = async (io, socket, data) => {
         io.to(room).emit("conversation:new-message", {
             conversationId: conversation.id,
             message: messageData,
+            clientId: data.clientId,  // for optimistic UI updates, to match the message sent from the client
+        });
+
+        callback({
+            success: true,
         });
 
         console.timeEnd("sendMessage");
@@ -542,6 +552,12 @@ export const conversationSendMessage = async (io, socket, data) => {
 
     } catch (error) {
         console.error("Error sending message", error);
+        console.error(error);
+        console.error(error.stack);
+        callback({
+            success: false,
+            error: "Failed to send message",
+        });
         //socket.emit("conversation:send-message:error", {error: "Error: conversation:send-message:error"})
     }
 }

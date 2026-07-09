@@ -34,6 +34,7 @@ app.use(express.json())
 app.use('/api/auth', authRoutes);
 app.use('/api/conversations', conversationRoutes);
 app.use('/api/conversations', messageRoutes);
+app.use('/api/messages', messageRoutes);
 
 const io = new Server(httpServer, {
     cors: {

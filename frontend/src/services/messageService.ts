@@ -1,5 +1,16 @@
 import apiClient from "../utils/apiClient";
 
+// export type Message = {
+//     _id: string;
+//     conversation: string;
+//     sender: {
+//         _id: string;
+//         username: string;
+//     };
+//     content: string;
+//     read: boolean;
+//     createdAt: string;
+// }
 export type Message = {
     _id: string;
     conversation: string;
@@ -10,9 +21,16 @@ export type Message = {
     content: string;
     read: boolean;
     createdAt: string;
-}
+    editedAt: string | null;
+    deleted: boolean;
+    deletedAt: string | null;
 
-interface MessagesResponse {
+    clientId?: string; // Optional clientId for optimistic updates
+    pending?: boolean; // Optional pending flag for optimistic updates
+    failed?: boolean;
+};
+
+export interface MessagesResponse {
     messages: Message[],
     nextCursor: string | undefined,
     hasNext: boolean
@@ -26,5 +44,27 @@ export const messageService = {
             }
         })
         return result.data;
-    }
+    },
+
+    editMessage: async (
+        messageId: string,
+        content: string
+    ) => {
+        const result = await apiClient.patch(
+            `/messages/${messageId}`,
+            { content }
+        );
+
+        return result.data;
+    },
+
+    deleteMessage: async (
+        messageId: string
+    ) => {
+        const result = await apiClient.delete(
+            `/messages/${messageId}`
+        );
+
+        return result.data;
+    },
 }

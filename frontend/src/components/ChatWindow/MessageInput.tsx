@@ -4,6 +4,8 @@ import { useConversationStore } from "../../stores/conversationStore";
 import { useSocketContext } from "../../contexts/SocketContext";
 import { useRef, useState } from "react";
 import { useConversationsContext } from "../../contexts/ConversationsContext";
+import type { Message, MessagesResponse } from "../../services/messageService";
+import { useQueryClient, type InfiniteData } from "@tanstack/react-query";
 
 const MessageInput: React.FC = () => {
     const { user } = useAuthStore();
@@ -16,6 +18,8 @@ const MessageInput: React.FC = () => {
     //const selectedConversation = useConversationStore(s => s.selectedConversation);
     const { socket } = useSocketContext();
     const [message, setMessage] = useState('');
+
+    const queryClient = useQueryClient();
 
     // const typingTimeoutRef = useRef<number | null>(null);
     // const isTypingRef = useRef(false);
@@ -41,14 +45,103 @@ const MessageInput: React.FC = () => {
     //if (!selectedConversation) return null  // --> no need
 
     const handleSendMessage = () => {
+        const currentUser = user!;
+        const conversation = selectedConversation;
+
+        const clientId = crypto.randomUUID();
+
+        const optimisticMessage: Message = {
+            _id: clientId,
+            clientId,
+            pending: true,
+
+            conversation: selectedConversation!.conversationId,
+
+            sender: {
+                _id: currentUser.id,
+                username: currentUser.username,
+            },
+
+            content: message.trim(),
+
+            read: false,
+
+            createdAt: new Date().toISOString(),
+
+            editedAt: null,
+
+            deleted: false,
+
+            deletedAt: null,
+        };
+
+        queryClient.setQueryData<InfiniteData<MessagesResponse>>(
+            ["messages", selectedConversation!.conversationId],
+            (oldData) => {
+                if (!oldData) return oldData;
+
+                const firstPage = oldData.pages[0];
+
+                return {
+                    ...oldData,
+                    pages: [
+                        {
+                            ...firstPage,
+                            messages: [
+                                //optimisticMessage,
+                                ...firstPage.messages,
+                                optimisticMessage,
+                            ],
+                        },
+                        ...oldData.pages.slice(1),
+                    ],
+                };
+            }
+        );
+
+        // scroll to bottom after adding the optimistic message
+
         if (message.trim() === '' || !user || !socket) return;
 
-        socket.emit("conversation:send-message", {
+        socket.emit("conversation:send-message", 
+            {
             conversationId: selectedConversation?.conversationId,
             //userId: user.id,
             friendId: selectedConversation?.friend.id,
             content: message.trim(),
-        })
+            clientId: clientId,  //send the clientId for optimistic updates
+            },
+            (response: { success: boolean; error?: string }) => {
+                if (response.success) return;
+
+                queryClient.setQueryData(
+                    ["messages", selectedConversation!.conversationId],
+                    (currentData: InfiniteData<MessagesResponse>) => {
+                        if (!currentData) return currentData;
+
+                        const updatedPages = [...currentData.pages];
+
+                        updatedPages[0] = {
+                            ...updatedPages[0],
+                            messages: updatedPages[0].messages.map((message) =>
+                                message.clientId === clientId
+                                    ? {
+                                        ...message,
+                                        pending: false,
+                                        failed: true,
+                                    }
+                                    : message
+                            ),
+                        };
+
+                        return {
+                            ...currentData,
+                            pages: updatedPages,
+                        };
+                    }
+                );
+            }                
+        )
 
         setMessage('');
 

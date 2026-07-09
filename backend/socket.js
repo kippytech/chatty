@@ -8,9 +8,11 @@ import {
     conversationTyping, 
     notifyConversationOnlineStatus 
 } from "./socket/socketConversation.js";
+import { setIO } from "./socketInstance.js";
 
 
 export const initializeSocket = async (io) => {
+    setIO(io);
     io.on("connection", async (socket) => {
         try {
             const user = socket.user;
@@ -31,7 +33,7 @@ export const initializeSocket = async (io) => {
 
             socket.on("conversation:mark-as-read", (data) => conversationMarkAsRead(io, socket, data));
 
-            socket.on("conversation:send-message", (data) => conversationSendMessage(io, socket, data))
+            socket.on("conversation:send-message", (data, callback) => conversationSendMessage(io, socket, data, callback));
 
             socket.on("conversation:typing", (data) => conversationTyping(io, socket, data));
 

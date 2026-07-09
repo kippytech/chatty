@@ -76,7 +76,7 @@ export const ConversationsProvider: React.FC<{children: React.ReactNode}> = ({ c
         })
     }
     const handleNewConversation = (conversation: Conversation) => {
-        console.log("conversation:accept", conversation);
+        //console.log("conversation:accept", conversation);
         setConversations((prev) => {
             return [...prev, conversation];
         })
@@ -89,7 +89,7 @@ export const ConversationsProvider: React.FC<{children: React.ReactNode}> = ({ c
     }
 
     const handleConversationUpdateUnreadCounts = (conversation: {conversationId: string, unreadCounts: Record<string, number>}) => {
-        console.log("conversation:update-unread-counts", conversation)
+        //console.log("conversation:update-unread-counts", conversation)
         setConversations((prev) => {
             return prev.map((c) => {
                 if (c.conversationId === conversation.conversationId) {
@@ -102,7 +102,7 @@ export const ConversationsProvider: React.FC<{children: React.ReactNode}> = ({ c
     }
 
     const handleConversationUpdate = (conversation: Pick<Conversation, "conversationId" | "lastMessage" | "unreadCounts">) => {
-        console.log(conversation);
+        //console.log(conversation);
         setConversations((prev) => {
             return prev.map((c) => {
                 if (c.conversationId === conversation.conversationId) {

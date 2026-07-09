@@ -22,7 +22,13 @@ const messageSchema = new mongoose.Schema({
         type: Boolean,
         default: false,
         //index: true
-    }
+    },
+    editedAt: Date,
+    deleted: {
+        type: Boolean,
+        default: false,
+    },
+    deletedAt: Date,
 }, { timestamps: true})
 
 messageSchema.index({conversation: 1, createdAt: -1, _id: -1}); //can add _id: -1 to make pagination more deterministic
